@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧬 ProteinFold — Branch & Bound Simulation</title>
+  <meta name="description" content="Interactive Protein Folding simulation using Branch & Bound, Greedy, DP, and Backtracking algorithms on the HP lattice model." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0a0d14;
+      --bg2: #0f1320;
+      --panel: rgba(255,255,255,0.04);
+      --panel-border: rgba(255,255,255,0.09);
+      --cyan: #00d4ff;
+      --gold: #fbbf24;
+      --green: #10b981;
+      --red: #f43f5e;
+      --purple: #a855f7;
+      --blue: #3b82f6;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --dim: #94a3b8;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* ─── ANIMATED BG ─── */
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: radial-gradient(ellipse 80% 60% at 10% 20%, rgba(0,212,255,0.07) 0%, transparent 60%),
+                  radial-gradient(ellipse 70% 50% at 85% 75%, rgba(168,85,247,0.08) 0%, transparent 60%),
+                  radial-gradient(ellipse 60% 70% at 50% 100%, rgba(251,191,36,0.05) 0%, transparent 60%),
+                  var(--bg);
+    }
+    .bg-mesh::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 30px 30px;
+    }
+
+    /* ─── PARTICLES ─── */
+    #particles { position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+
+    /* ─── NAV ─── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(20px);
+      background: rgba(10,13,20,0.8);
+      border-bottom: 1px solid var(--panel-border);
+      padding: 0.9rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-logo {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 1.2rem;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .nav-links { display: flex; gap: 2rem; }
+    .nav-links a {
+      color: var(--dim);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--cyan); }
+
+    /* ─── HERO ─── */
+    .hero {
+      min-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4rem 2rem;
+      position: relative;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(0,212,255,0.1);
+      border: 1px solid rgba(0,212,255,0.25);
+      border-radius: 999px;
+      padding: 0.35rem 1rem;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 2rem;
+      animation: fadeUp 0.6s ease both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .hero h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      font-weight: 900;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #fff 30%, var(--cyan) 70%, var(--purple) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: fadeUp 0.7s 0.1s ease both;
+      margin-bottom: 1.5rem;
+    }
+    .hero-sub {
+      max-width: 680px;
+      color: var(--dim);
+      font-size: 1.15rem;
+      line-height: 1.7;
+      animation: fadeUp 0.7s 0.2s ease both;
+      margin-bottom: 2.5rem;
+    }
+    .hero-cta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeUp 0.7s 0.3s ease both;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #0099cc);
+      color: #000;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 0.85rem 2rem;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 0 30px rgba(0,212,255,0.3);
+      letter-spacing: 1px;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 50px rgba(0,212,255,0.5); }
+    .btn-outline {
+      background: transparent;
+      color: var(--cyan);
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 0.85rem 2rem;
+      border: 1.5px solid var(--cyan);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s;
+      letter-spacing: 1px;
+    }
+    .btn-outline:hover { background: rgba(0,212,255,0.08); transform: translateY(-2px); }
+
+    .hero-stat-row {
+      display: flex;
+      gap: 3rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 4rem;
+      animation: fadeUp 0.7s 0.4s ease both;
+    }
+    .hero-stat { text-align: center; }
+    .hero-stat .val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--cyan);
+    }
+    .hero-stat .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; letter-spacing: 0.5px; }
+    .hero-divider { width: 1px; height: 50px; background: var(--panel-border); }
+
+    /* ─── SECTION ─── */
+    section { padding: 5rem 2rem; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .section-label {
+      font-size: 0.75rem;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+    .section-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.6rem, 3vw, 2.5rem);
+      font-weight: 900;
+      margin-bottom: 1rem;
+      color: var(--text);
+    }
+    .section-desc { color: var(--dim); max-width: 620px; font-size: 1rem; line-height: 1.8; }
+
+    /* ─── HP MODEL EXPLAINER ─── */
+    .explainer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+      margin-top: 3rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 2rem;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent, var(--cyan));
+      border-radius: 3px 3px 0 0;
+    }
+    .card:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); }
+    .card-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+    .card h3 { font-family: 'Orbitron', sans-serif; font-size: 1rem; color: var(--text); margin-bottom: 0.75rem; }
+    .card p { color: var(--dim); font-size: 0.9rem; line-height: 1.7; }
+
+    /* ─── CONTROL PANEL ─── */
+    .sim-controls {
+      display: flex;
+      align-items: flex-end;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 1.8rem 2rem;
+      margin-bottom: 2rem;
+    }
+    .ctrl-group { display: flex; flex-direction: column; gap: 0.5rem; }
+    .ctrl-group label { font-size: 0.72rem; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; }
+    .ctrl-input {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.1rem;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      width: 200px;
+      letter-spacing: 3px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .ctrl-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,212,255,0.1); }
+    .ctrl-row-buttons { display: flex; gap: 1rem; align-items: center; }
+    .ctrl-speed { display: flex; flex-direction: column; gap: 0.5rem; }
+    .ctrl-speed input[type=range] {
+      -webkit-appearance: none;
+      width: 140px;
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 99px;
+      outline: none;
+    }
+    .ctrl-speed input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      background: var(--cyan);
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* ─── STATS STRIP ─── */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .stat-tile {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 1.4rem 1.2rem;
+      text-align: center;
+      transition: 0.3s;
+    }
+    .stat-tile:hover { transform: translateY(-3px); }
+    .stat-tile.gold { border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.07); }
+    .stat-tile .ico { font-size: 1.8rem; margin-bottom: 0.4rem; }
+    .stat-tile .val { font-family: 'Orbitron', sans-serif; font-size: 1.9rem; font-weight: 900; color: var(--text); }
+    .stat-tile.gold .val { color: var(--gold); }
+    .stat-tile .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem; }
+
+    /* ─── SIMULATION PANELS ─── */
+    .sim-panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .sim-panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+    .sim-panel h3 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      color: var(--cyan);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .sim-panel canvas {
+      width: 100%;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.3);
+      display: block;
+    }
+
+    .status-bar {
+      text-align: center;
+      padding: 1.2rem;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1rem;
+      color: var(--cyan);
+      min-height: 3.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+      letter-spacing: 0.5px;
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 2rem;
+      padding: 1rem;
+    }
+    .legend-item { display: flex; align-items: center; gap: 0.6rem; color: var(--dim); font-size: 0.85rem; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    /* ─── COMPARISON SECTION ─── */
+    .comparison-section {
+      background: linear-gradient(135deg, rgba(168,85,247,0.04), rgba(0,212,255,0.04));
+      border-top: 1px solid var(--panel-border);
+      border-bottom: 1px solid var(--panel-border);
+    }
+    .algo-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.5rem;
+      margin: 2rem 0;
+    }
+    .algo-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .algo-card:hover { transform: translateY(-4px); }
+    .algo-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+    .algo-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .algo-badge {
+      font-size: 0.65rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+    .badge-fast { background: rgba(16,185,129,0.2); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+    .badge-mid  { background: rgba(59,130,246,0.2); color: var(--blue);  border: 1px solid rgba(59,130,246,0.3); }
+    .badge-slow { background: rgba(244,63,94,0.2);  color: var(--red);   border: 1px solid rgba(244,63,94,0.3);  }
+    .badge-best { background: rgba(251,191,36,0.2); color: var(--gold);  border: 1px solid rgba(251,191,36,0.3); }
+    .algo-canvas {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.3);
+      display: block;
+      margin-bottom: 1rem;
+    }
+    .algo-meta { display: flex; flex-direction: column; gap: 0.5rem; }
+    .algo-meta-row { display: flex; justify-content: space-between; font-size: 0.8rem; }
+    .algo-meta-row .k { color: var(--muted); }
+    .algo-meta-row .v { font-family: 'Orbitron', sans-serif; font-size: 0.85rem; font-weight: 700; }
+    .algo-desc { color: var(--dim); font-size: 0.8rem; margin-top: 0.75rem; line-height: 1.6; border-top: 1px solid var(--panel-border); padding-top: 0.75rem; }
+    .compare-btn {
+      background: linear-gradient(135deg, var(--purple), #7c3aed);
+      color: #fff;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 1rem 2.5rem;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 0 30px rgba(168,85,247,0.35);
+      letter-spacing: 1px;
+      display: block;
+      margin: 0 auto;
+    }
+    .compare-btn:hover { transform: translateY(-2px); box-shadow: 0 0 50px rgba(168,85,247,0.55); }
+    .compare-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ─── COMPARISON RESULTS TABLE ─── */
+    .result-table-wrap {
+      overflow-x: auto;
+      margin-top: 2rem;
+    }
+    .result-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .result-table th {
+      text-align: left;
+      padding: 0.9rem 1.2rem;
+      border-bottom: 1px solid var(--panel-border);
+      color: var(--muted);
+      font-size: 0.75rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    .result-table td {
+      padding: 0.9rem 1.2rem;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      color: var(--dim);
+    }
+    .result-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .result-table .highlight { color: var(--gold); font-family: 'Orbitron', sans-serif; font-weight: 700; }
+    .result-table .tag {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    /* ─── MEDICAL SIGNIFICANCE ─── */
+    .medical-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-top: 2.5rem;
+    }
+    .medical-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 1.8rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .medical-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; right: 0;
+      width: 100px; height: 100px;
+      background: radial-gradient(circle, var(--accent, var(--cyan)) 0%, transparent 70%);
+      opacity: 0.1;
+      border-radius: 50%;
+    }
+    .medical-card h4 { font-family: 'Orbitron', sans-serif; font-size: 0.9rem; margin-bottom: 0.75rem; color: var(--text); }
+    .medical-card p { font-size: 0.88rem; color: var(--dim); line-height: 1.7; }
+    .medical-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-bottom: 0.75rem;
+    }
+
+    /* ─── COMPLEXITY TABLE ─── */
+    .complexity-section {
+      margin-top: 5rem;
+    }
+    .complex-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.2rem;
+      margin-top: 2rem;
+    }
+    .complex-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+    .complex-algo { font-family: 'Orbitron', sans-serif; font-size: 0.85rem; color: var(--text); margin-bottom: 0.75rem; }
+    .complex-formula {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.4rem;
+      font-weight: 900;
+      margin-bottom: 0.5rem;
+    }
+    .complex-space { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.5rem; }
+    .complex-verdict { font-size: 0.78rem; color: var(--dim); }
+
+    /* ─── FOOTER ─── */
+    footer {
+      border-top: 1px solid var(--panel-border);
+      padding: 3rem 2rem;
+      text-align: center;
+    }
+    footer .footer-logo {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 1.4rem;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.75rem;
+    }
+    footer p { color: var(--muted); font-size: 0.85rem; }
+    footer .footer-tags { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+    footer .footer-tag {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 0.3rem 0.9rem;
+      font-size: 0.75rem;
+      color: var(--dim);
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 768px) {
+      .sim-panels { grid-template-columns: 1fr; }
+      .stats-strip { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { display: none; }
+    }
+
+    /* ─── LOADING PULSE ─── */
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .pulsing { animation: pulse 1.4s infinite; }
+
+    /* ─── SCROLL REVEAL ─── */
+    .reveal { opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease, transform 0.6s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+<div class="bg-mesh"></div>
+<canvas id="particles"></canvas>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">🧬 ProteinFold</div>
+  <div class="nav-links">
+    <a href="#about">About</a>
+    <a href="#simulate">Simulate</a>
+    <a href="#compare">Compare</a>
+    <a href="#complexity">Complexity</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">⚡ Algorithm Design & Analysis Project</div>
+  <h1>Protein Folding<br>Universe</h1>
+  <p class="hero-sub">
+    Visualize how <strong>Branch & Bound</strong> intelligently navigates the combinatorial explosion of protein folding—and compare it against Greedy, Dynamic Programming, and Backtracking in real time.
+  </p>
+  <div class="hero-cta">
+    <button class="btn-primary" onclick="document.getElementById('simulate').scrollIntoView({behavior:'smooth'})">▶ Start Simulation</button>
+    <button class="btn-outline" onclick="document.getElementById('compare').scrollIntoView({behavior:'smooth'})">⚔ Compare Algorithms</button>
+  </div>
+  <div class="hero-stat-row">
+    <div class="hero-stat"><div class="val">4</div><div class="lbl">Algorithms</div></div>
+    <div class="hero-divider"></div>
+    <div class="hero-stat"><div class="val">HP</div><div class="lbl">Lattice Model</div></div>
+    <div class="hero-divider"></div>
+    <div class="hero-stat"><div class="val">2D</div><div class="lbl">Grid Simulation</div></div>
+    <div class="hero-divider"></div>
+    <div class="hero-stat"><div class="val">∞</div><div class="lbl">Sequences</div></div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">📖 The Problem</div>
+      <h2 class="section-title">What is Protein Folding?</h2>
+      <p class="section-desc">A protein is a chain of amino acids that folds into a specific 3D shape. That shape determines its entire biological function. Misfolding causes diseases like Alzheimer's and Parkinson's. Finding the optimal fold is computationally NP-hard.</p>
+    </div>
+
+    <div class="explainer-grid reveal" style="transition-delay:0.1s">
+      <div class="card" style="--accent:var(--red)">
+        <div class="card-icon">🔴</div>
+        <h3>H — Hydrophobic Residues</h3>
+        <p>These amino acids repel water. When two non-adjacent H residues become neighbors on the grid, a <strong>hydrophobic contact</strong> forms—releasing energy and stabilizing the protein. We want to maximize these.</p>
+      </div>
+      <div class="card" style="--accent:var(--cyan)">
+        <div class="card-icon">🔵</div>
+        <h3>P — Polar (Hydrophilic) Residues</h3>
+        <p>These amino acids attract water. They do not contribute to hydrophobic contacts directly, but they constrain the allowable folding paths on the lattice grid.</p>
+      </div>
+      <div class="card" style="--accent:var(--gold)">
+        <div class="card-icon">⚡</div>
+        <h3>H-H Contacts = Energy Score</h3>
+        <p>The fitness of a fold is its <strong>H-H contact count</strong>. Every hydrophobic pair that becomes lattice-adjacent (but not chain-adjacent) adds +1. Maximizing this gives the most stable fold.</p>
+      </div>
+      <div class="card" style="--accent:var(--purple)">
+        <div class="card-icon">🧬</div>
+        <h3>The HP Model</h3>
+        <p>Created by Lau & Dill (1989), the HP Model simplifies real folding to a 2D lattice problem. Despite simplification, the optimization is still <strong>NP-complete</strong>, requiring clever algorithms.</p>
+      </div>
+      <div class="card" style="--accent:var(--green)">
+        <div class="card-icon">🩺</div>
+        <h3>Medical Relevance</h3>
+        <p>Proteins like <strong>hemoglobin</strong> and <strong>insulin</strong> must fold precisely. Branch & Bound helps identify stable configurations, aiding drug design, disease prediction, and vaccine development.</p>
+      </div>
+      <div class="card" style="--accent:var(--blue)">
+        <div class="card-icon">🏆</div>
+        <h3>Branch & Bound</h3>
+        <p>B&B explores the search tree but <strong>prunes branches</strong> whose upper bound on future contacts cannot beat the current best. This dramatically reduces the search space while guaranteeing optimality.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATE -->
+<section id="simulate">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">🔬 Interactive Demo</div>
+      <h2 class="section-title">Branch &amp; Bound Simulation</h2>
+      <p class="section-desc">Enter an H/P sequence and watch the algorithm fold the protein in real time, pruning dead-end branches as it searches for the global optimum.</p>
+    </div>
+
+    <div class="reveal" style="margin-top:2.5rem">
+      <div class="sim-controls">
+        <div class="ctrl-group">
+          <label>Protein Sequence (H/P)</label>
+          <input type="text" class="ctrl-input" id="seq-input" value="HHPHPHHPH" maxlength="12" placeholder="e.g. HHPHPPH" />
+        </div>
+        <div class="ctrl-row-buttons">
+          <button class="btn-primary" id="btn-start">▶ START</button>
+          <button class="btn-outline" id="btn-reset">↺ RESET</button>
+        </div>
+        <div class="ctrl-speed ctrl-group">
+          <label>Speed: <span id="speed-label">Medium</span></label>
+          <input type="range" id="speed-slider" min="1" max="5" value="3" />
+        </div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-tile">
+          <div class="ico">🔍</div>
+          <div class="val" id="stat-nodes">0</div>
+          <div class="lbl">Nodes Explored</div>
+        </div>
+        <div class="stat-tile">
+          <div class="ico">✂️</div>
+          <div class="val" id="stat-pruned">0</div>
+          <div class="lbl">Branches Pruned</div>
+        </div>
+        <div class="stat-tile">
+          <div class="ico">⚡</div>
+          <div class="val" id="stat-current">0</div>
+          <div class="lbl">Current Contacts</div>
+        </div>
+        <div class="stat-tile gold">
+          <div class="ico">🏆</div>
+          <div class="val" id="stat-best">0</div>
+          <div class="lbl">Best Score</div>
+        </div>
+      </div>
+
+      <div class="status-bar" id="status">Ready to simulate — enter a sequence and click START</div>
+
+      <div class="sim-panels">
+        <div class="sim-panel">
+          <h3>🔬 Folding Grid</h3>
+          <canvas id="grid-canvas" width="500" height="450"></canvas>
+        </div>
+        <div class="sim-panel">
+          <h3>🌌 Branch &amp; Bound Search Tree</h3>
+          <canvas id="tree-canvas" width="500" height="450"></canvas>
+        </div>
+      </div>
+
+      <div class="legend-row">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red);box-shadow:0 0 8px var(--red)"></div> H Residue</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan)"></div> P Residue</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--gold);box-shadow:0 0 10px var(--gold)"></div> Best Path / H-H Contact</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Pruned Branch</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPARE -->
+<section id="compare" class="comparison-section">
+  <div class="container">
+    <div class="reveal" style="text-align:center">
+      <div class="section-label">⚔️ Head-to-Head</div>
+      <h2 class="section-title">Algorithm Comparison</h2>
+      <p class="section-desc" style="margin:0 auto 2rem">Each algorithm applies a <strong>different strategy</strong> to find the optimal protein fold. Watch them produce genuinely different results and see how their paths, scores, and node counts diverge.</p>
+    </div>
+
+    <div class="algo-cards-grid reveal" style="transition-delay:0.1s">
+      <!-- Greedy -->
+      <div class="algo-card" id="card-greedy" style="--accent:var(--green)">
+        <div class="algo-card-header">
+          <span class="algo-name" style="color:var(--green)">Greedy</span>
+          <span class="algo-badge badge-fast">FASTEST</span>
+        </div>
+        <canvas id="greedy-cvs" class="algo-canvas" width="250" height="250"></canvas>
+        <div class="algo-meta">
+          <div class="algo-meta-row"><span class="k">Score</span><span class="v" id="greedy-score" style="color:var(--green)">—</span></div>
+          <div class="algo-meta-row"><span class="k">Nodes</span><span class="v" id="greedy-nodes">—</span></div>
+          <div class="algo-meta-row"><span class="k">Time</span><span class="v" id="greedy-time">—</span></div>
+        </div>
+        <p class="algo-desc">At each step, picks the direction that maximizes <em>immediate</em> H-H contacts. Fast — O(n) — but often gets stuck in local optima, missing better global solutions.</p>
+      </div>
+
+      <!-- DP -->
+      <div class="algo-card" id="card-dp" style="--accent:var(--blue)">
+        <div class="algo-card-header">
+          <span class="algo-name" style="color:var(--blue)">Dynamic Prog.</span>
+          <span class="algo-badge badge-mid">MODERATE</span>
+        </div>
+        <canvas id="dp-cvs" class="algo-canvas" width="250" height="250"></canvas>
+        <div class="algo-meta">
+          <div class="algo-meta-row"><span class="k">Score</span><span class="v" id="dp-score" style="color:var(--blue)">—</span></div>
+          <div class="algo-meta-row"><span class="k">Nodes</span><span class="v" id="dp-nodes">—</span></div>
+          <div class="algo-meta-row"><span class="k">Time</span><span class="v" id="dp-time">—</span></div>
+        </div>
+        <p class="algo-desc">Memoizes sub-states to avoid re-computing identical sub-paths. Explores fewer redundant branches than backtracking, but memory use is exponential in the worst case.</p>
+      </div>
+
+      <!-- Backtrack -->
+      <div class="algo-card" id="card-backtrack" style="--accent:var(--red)">
+        <div class="algo-card-header">
+          <span class="algo-name" style="color:var(--red)">Backtracking</span>
+          <span class="algo-badge badge-slow">SLOWEST</span>
+        </div>
+        <canvas id="backtrack-cvs" class="algo-canvas" width="250" height="250"></canvas>
+        <div class="algo-meta">
+          <div class="algo-meta-row"><span class="k">Score</span><span class="v" id="backtrack-score" style="color:var(--red)">—</span></div>
+          <div class="algo-meta-row"><span class="k">Nodes</span><span class="v" id="backtrack-nodes">—</span></div>
+          <div class="algo-meta-row"><span class="k">Time</span><span class="v" id="backtrack-time">—</span></div>
+        </div>
+        <p class="algo-desc">Exhaustively explores every valid self-avoiding walk. Guaranteed optimal, but explores <em>all</em> nodes with no pruning — exponential time O(3ⁿ).</p>
+      </div>
+
+      <!-- B&B -->
+      <div class="algo-card" id="card-bnb" style="--accent:var(--gold)">
+        <div class="algo-card-header">
+          <span class="algo-name" style="color:var(--gold)">Branch &amp; Bound</span>
+          <span class="algo-badge badge-best">OPTIMAL+FAST</span>
+        </div>
+        <canvas id="bnb-cvs" class="algo-canvas" width="250" height="250"></canvas>
+        <div class="algo-meta">
+          <div class="algo-meta-row"><span class="k">Score</span><span class="v" id="bnb-score" style="color:var(--gold)">—</span></div>
+          <div class="algo-meta-row"><span class="k">Nodes</span><span class="v" id="bnb-nodes">—</span></div>
+          <div class="algo-meta-row"><span class="k">Time</span><span class="v" id="bnb-time">—</span></div>
+        </div>
+        <p class="algo-desc">Like backtracking but prunes branches whose theoretical upper bound (remaining H residues) cannot beat the best known score. Optimal result in far fewer operations.</p>
+      </div>
+    </div>
+
+    <button class="compare-btn" id="btn-compare">🚀 RUN COMPARISON</button>
+
+    <!-- Results Table -->
+    <div class="result-table-wrap reveal" id="result-table-section" style="display:none; margin-top:2.5rem">
+      <h3 style="font-family:Orbitron; font-size:1rem; margin-bottom:1rem; color:var(--text)">📊 Results Summary</h3>
+      <div style="background:var(--panel); border:1px solid var(--panel-border); border-radius:14px; overflow:hidden;">
+        <table class="result-table">
+          <thead>
+            <tr>
+              <th>Algorithm</th>
+              <th>H-H Score</th>
+              <th>Nodes Visited</th>
+              <th>Pruned</th>
+              <th>Time (ms)</th>
+              <th>Optimal?</th>
+            </tr>
+          </thead>
+          <tbody id="result-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MEDICAL -->
+<section id="medical">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">🩺 Real-World Impact</div>
+      <h2 class="section-title">Why This Matters</h2>
+      <p class="section-desc">Understanding protein folding at a computational level directly drives advances in medicine, biology, and pharmaceutical research.</p>
+    </div>
+    <div class="medical-grid reveal" style="transition-delay:0.1s">
+      <div class="medical-card" style="--accent:var(--red)">
+        <span class="medical-badge" style="background:rgba(244,63,94,0.15); color:var(--red); border:1px solid rgba(244,63,94,0.3)">DISEASE</span>
+        <h4>Misfolding &amp; Neurodegeneration</h4>
+        <p>Proteins like <strong>α-synuclein</strong> (Parkinson's) and <strong>amyloid-β</strong> (Alzheimer's) misfold into toxic aggregates. Computational models help predict which sequences are prone to misfolding.</p>
+      </div>
+      <div class="medical-card" style="--accent:var(--green)">
+        <span class="medical-badge" style="background:rgba(16,185,129,0.15); color:var(--green); border:1px solid rgba(16,185,129,0.3)">DRUG DESIGN</span>
+        <h4>Target-Based Drug Discovery</h4>
+        <p>If we know the stable 3D fold of a disease-causing protein, we can design small molecules that bind to its active site—blocking its harmful function. Stable fold = actionable drug target.</p>
+      </div>
+      <div class="medical-card" style="--accent:var(--blue)">
+        <span class="medical-badge" style="background:rgba(59,130,246,0.15); color:var(--blue); border:1px solid rgba(59,130,246,0.3)">VACCINES</span>
+        <h4>Antigen Engineering</h4>
+        <p>COVID-19 vaccines were developed using spike protein folding predictions. Knowing the correct conformation helps engineers stabilize antigens for maximum immune response.</p>
+      </div>
+      <div class="medical-card" style="--accent:var(--purple)">
+        <span class="medical-badge" style="background:rgba(168,85,247,0.15); color:var(--purple); border:1px solid rgba(168,85,247,0.3)">AI + CS</span>
+        <h4>AlphaFold &amp; Beyond</h4>
+        <p>DeepMind's AlphaFold solved protein structure prediction with neural networks. But understanding the underlying combinatorial problem—like B&B does—is essential to interpret and validate AI results.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPLEXITY -->
+<section id="complexity" class="complexity-section">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">📐 Theory</div>
+      <h2 class="section-title">Computational Complexity</h2>
+      <p class="section-desc">Each algorithm has dramatically different time and space complexity for the HP folding problem.</p>
+    </div>
+    <div class="complex-grid reveal" style="transition-delay:0.1s">
+      <div class="complex-card">
+        <div class="complex-algo">Greedy</div>
+        <div class="complex-formula" style="color:var(--green)">O(n)</div>
+        <div class="complex-space">Space: O(n)</div>
+        <div class="complex-verdict">Sub-optimal. Fast but misses best solutions.</div>
+      </div>
+      <div class="complex-card">
+        <div class="complex-algo">Dynamic Programming</div>
+        <div class="complex-formula" style="color:var(--blue)">O(n² · 3ⁿ)</div>
+        <div class="complex-space">Space: O(n · 2ⁿ)</div>
+        <div class="complex-verdict">Optimal. Reduces recomputation via memoization.</div>
+      </div>
+      <div class="complex-card">
+        <div class="complex-algo">Backtracking</div>
+        <div class="complex-formula" style="color:var(--red)">O(3ⁿ)</div>
+        <div class="complex-space">Space: O(n)</div>
+        <div class="complex-verdict">Optimal. Exhaustive search with no pruning.</div>
+      </div>
+      <div class="complex-card">
+        <div class="complex-algo">Branch &amp; Bound</div>
+        <div class="complex-formula" style="color:var(--gold)">O(3ⁿ) worst</div>
+        <div class="complex-space">Space: O(n)</div>
+        <div class="complex-verdict">Optimal. Prunes aggressively — far fewer nodes in practice.</div>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:2rem; --accent:var(--gold); transition-delay:0.2s">
+      <h3>⚡ Why Branch &amp; Bound Wins</h3>
+      <p>B&B maintains a global best score and an upper-bound estimator (remaining H residues that could possibly form contacts). If the upper bound of any branch ≤ best known score, that entire subtree is skipped. For dense H-rich sequences, this eliminates <strong>60–90% of the search tree</strong>, giving optimal results in a fraction of the time.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-logo">🧬 ProteinFold Universe</div>
+  <p>Design & Analysis of Algorithms — HP Lattice Model | Branch &amp; Bound Visualization</p>
+  <div class="footer-tags">
+    <span class="footer-tag">Branch &amp; Bound</span>
+    <span class="footer-tag">Greedy Algorithm</span>
+    <span class="footer-tag">Dynamic Programming</span>
+    <span class="footer-tag">Backtracking</span>
+    <span class="footer-tag">HP Lattice Model</span>
+    <span class="footer-tag">Protein Folding</span>
+    <span class="footer-tag">NP-Hard</span>
+  </div>
+</footer>
+
+<script type="module">
+// ─────────────────────────────────────────────
+// PARTICLES
+// ─────────────────────────────────────────────
+(function() {
+  const c = document.getElementById('particles');
+  const ctx = c.getContext('2d');
+  let w, h, pts = [];
+  function resize() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+  for(let i=0; i<60; i++) pts.push({
+    x: Math.random()*1920, y: Math.random()*1080,
+    vx: (Math.random()-0.5)*0.3, vy: (Math.random()-0.5)*0.3,
+    r: Math.random()*1.5+0.5, o: Math.random()*0.4+0.1
+  });
+  function frame() {
+    ctx.clearRect(0,0,w,h);
+    pts.forEach(p => {
+      p.x = (p.x+p.vx+w)%w; p.y = (p.y+p.vy+h)%h;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle = `rgba(0,212,255,${p.o})`; ctx.fill();
+    });
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+// ─────────────────────────────────────────────
+// SCROLL REVEAL
+// ─────────────────────────────────────────────
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+
+// Speed slider label
+const speedSlider = document.getElementById('speed-slider');
+const speedLabel  = document.getElementById('speed-label');
+const SPEED_LABELS = {1:'Very Slow',2:'Slow',3:'Medium',4:'Fast',5:'Ultra Fast'};
+speedSlider.addEventListener('input', () => speedLabel.textContent = SPEED_LABELS[speedSlider.value]);
+
+// ─────────────────────────────────────────────
+// DIRECTIONS
+// ─────────────────────────────────────────────
+const DIRS     = [{x:0,y:1},{x:1,y:0},{x:0,y:-1},{x:-1,y:0}];
+const DIR_NAMES = ['D','R','U','L'];
+
+function getSpeed() {
+  return {1:900,2:400,3:150,4:50,5:10}[speedSlider.value] || 150;
+}
+
+// ─────────────────────────────────────────────
+// HH CONTACTS
+// ─────────────────────────────────────────────
+function getHHContacts(path, seq) {
+  let c = [];
+  for(let i=0;i<path.length;i++){
+    if(seq[i]!=='H') continue;
+    for(let j=i+1;j<path.length;j++){
+      if(seq[j]!=='H') continue;
+      if(Math.abs(i-j)===1) continue;
+      if(Math.abs(path[i].x-path[j].x)+Math.abs(path[i].y-path[j].y)===1){
+        c.push([i,j]);
+      }
+    }
+  }
+  return c;
+}
+
+// ─────────────────────────────────────────────
+// DRAW GRID
+// ─────────────────────────────────────────────
+function drawGrid(canvas, ctx, path, seq, contacts, theme={line:'#00d4ff',H:'#f43f5e',P:'#00d4ff',bond:'#fbbf24'}) {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  if(!path || path.length===0) return;
+
+  const N = Math.max(8, seq.length + 2);
+  const cell = Math.min(W, H) / (N + 2);
+  const ox = (W - N*cell)/2, oy = (H - N*cell)/2;
+  const cx = Math.floor(N/2), cy = Math.floor(N/2);
+  const p0x = path[0].x, p0y = path[0].y;
+  const gx = px => px - p0x + cx;
+  const gy = py => py - p0y + cy;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for(let i=0;i<=N;i++){
+    ctx.beginPath(); ctx.moveTo(ox+i*cell,oy); ctx.lineTo(ox+i*cell,oy+N*cell); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox,oy+i*cell); ctx.lineTo(ox+N*cell,oy+i*cell); ctx.stroke();
+  }
+
+  // Chain
+  if(path.length>1){
+    ctx.beginPath();
+    ctx.moveTo(ox+gx(path[0].x)*cell+cell/2, oy+gy(path[0].y)*cell+cell/2);
+    for(let i=1;i<path.length;i++)
+      ctx.lineTo(ox+gx(path[i].x)*cell+cell/2, oy+gy(path[i].y)*cell+cell/2);
+    ctx.strokeStyle = theme.line;
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = theme.line;
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // HH bonds
+  if(contacts) contacts.forEach(([i,j]) => {
+    ctx.save();
+    ctx.strokeStyle = theme.bond;
+    ctx.shadowColor = theme.bond;
+    ctx.shadowBlur = 15;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.moveTo(ox+gx(path[i].x)*cell+cell/2, oy+gy(path[i].y)*cell+cell/2);
+    ctx.lineTo(ox+gx(path[j].x)*cell+cell/2, oy+gy(path[j].y)*cell+cell/2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  });
+
+  // Nodes
+  path.forEach((p,i) => {
+    const px = ox+gx(p.x)*cell+cell/2, py = oy+gy(p.y)*cell+cell/2;
+    const r = cell*0.32;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI*2);
+    const col = seq[i]==='H' ? theme.H : theme.P;
+    ctx.fillStyle = col;
+    ctx.shadowColor = col; ctx.shadowBlur = 12;
+    ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${r*1.1}px Orbitron`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(seq[i], px, py);
+  });
+}
+
+// ─────────────────────────────────────────────
+// DRAW TREE
+// ─────────────────────────────────────────────
+const gridCanvas = document.getElementById('grid-canvas');
+const treeCanvas  = document.getElementById('tree-canvas');
+const gCtx = gridCanvas.getContext('2d');
+const tCtx = treeCanvas.getContext('2d');
+
+let isRunning = false;
+let stats = {nodes:0, pruned:0, current:0, best:0};
+let treeData = {nodes:[], edges:[]};
+
+function drawTree() {
+  tCtx.clearRect(0,0,treeCanvas.width,treeCanvas.height);
+  treeData.edges.forEach(e=>{
+    tCtx.beginPath(); tCtx.moveTo(e.x1,e.y1); tCtx.lineTo(e.x2,e.y2);
+    tCtx.strokeStyle = e.pruned ? 'rgba(168,85,247,0.3)' : 'rgba(0,212,255,0.4)';
+    tCtx.lineWidth = e.pruned ? 1 : 1.5;
+    tCtx.stroke();
+  });
+  treeData.nodes.forEach(n=>{
+    tCtx.beginPath();
+    tCtx.arc(n.x, n.y, n.isBest ? 9 : 5, 0, Math.PI*2);
+    const col = n.isBest ? '#fbbf24' : (n.pruned ? '#a855f7' : '#00d4ff');
+    tCtx.fillStyle = col;
+    if(n.isBest){ tCtx.shadowColor='#fbbf24'; tCtx.shadowBlur=20; }
+    tCtx.fill(); tCtx.shadowBlur=0;
+    if(n.label){
+      tCtx.fillStyle = n.isBest ? '#fbbf24' : 'rgba(255,255,255,0.4)';
+      tCtx.font='8px Orbitron'; tCtx.textAlign='center';
+      tCtx.fillText(n.label, n.x, n.y-10);
+    }
+  });
+  // Root
+  const cx = treeCanvas.width/2;
+  tCtx.beginPath(); tCtx.arc(cx,35,11,0,Math.PI*2);
+  tCtx.fillStyle='#a855f7'; tCtx.fill();
+  tCtx.fillStyle='#fff'; tCtx.font='7px Orbitron'; tCtx.textAlign='center';
+  tCtx.fillText('ROOT', cx, 52);
+}
+
+function updateStats(){
+  document.getElementById('stat-nodes').textContent   = stats.nodes;
+  document.getElementById('stat-pruned').textContent  = stats.pruned;
+  document.getElementById('stat-current').textContent = stats.current;
+  document.getElementById('stat-best').textContent    = stats.best;
+}
+
+// ─────────────────────────────────────────────
+// B&B MAIN SIM
+// ─────────────────────────────────────────────
+async function runBranchAndBound(seq) {
+  document.getElementById('status').textContent = '⌛ Fetching from backend...';
+  stats = {nodes:0, pruned:0, current:0, best:0};
+  treeData = {nodes:[{x:treeCanvas.width/2,y:35,id:-1,label:''}], edges:[]};
+  updateStats(); drawTree();
+
+  let res;
+  try {
+    res = await fetch(`http://localhost:3000/api/solve?seq=${seq}`);
+  } catch(e) {
+    document.getElementById('status').innerHTML = '❌ Backend unreachable — run <code>npm run dev</code> in the backend folder';
+    isRunning = false;
+    return;
+  }
+
+  const data = await res.json();
+  const events = data.events;
+  const best   = data.best;
+
+  function addTreeNode(id, parentId, x, y, label, pruned=false, isBest=false){
+    let parent = treeData.nodes.find(n=>n.id===parentId) || treeData.nodes[0];
+    treeData.nodes.push({id,x,y,label,pruned,isBest});
+    treeData.edges.push({x1:parent.x,y1:parent.y,x2:x,y2:y,pruned});
+  }
+
+  for(let i=0;i<events.length;i++){
+    if(!isRunning) return;
+    const ev = events[i];
+    if(ev.type==='visit'){
+      stats.nodes++; stats.current=ev.score;
+      const contacts = getHHContacts(ev.path, seq);
+      drawGrid(gridCanvas, gCtx, ev.path, seq, contacts);
+      if(ev.parentIdx!==undefined && ev.parentIdx!==-1){
+        const dirIdx = DIR_NAMES.indexOf(ev.directionName);
+        const rx = treeCanvas.width/2 + (dirIdx-1.5)*(75-ev.depth*4) + (Math.random()-0.5)*20;
+        const ry = 35 + ev.depth*42;
+        addTreeNode(i, ev.parentIdx, rx, ry, ev.directionName||'');
+      } else if(ev.parentIdx===-1){ treeData.nodes[0].id=i; }
+      drawTree(); updateStats();
+      document.getElementById('status').textContent = `Depth ${ev.depth} | H-H: ${stats.current} | Best: ${stats.best}`;
+      await new Promise(r=>setTimeout(r,getSpeed()));
+    } else if(ev.type==='prune'){
+      stats.pruned++;
+      const n = treeData.nodes.find(n=>n.id===ev.nodeIdx);
+      if(n) n.pruned=true;
+      drawTree(); updateStats();
+      await new Promise(r=>setTimeout(r,Math.max(getSpeed()/2,5)));
+    } else if(ev.type==='deadend'){
+      stats.pruned++;
+      const n = treeData.nodes.find(n=>n.id===ev.nodeIdx);
+      if(n) n.pruned=true;
+      drawTree(); updateStats();
+    } else if(ev.type==='best'){
+      stats.best=ev.score;
+      const n = treeData.nodes.find(n=>n.id===ev.nodeIdx);
+      if(n) n.isBest=true;
+      drawTree(); updateStats();
+    }
+  }
+
+  if(best && best.path && best.path.length>0){
+    drawGrid(gridCanvas, gCtx, best.path, seq, getHHContacts(best.path, seq));
+    document.getElementById('status').textContent = `🏆 BEST FOLD: ${best.score} H-H contacts! Explored ${stats.nodes} nodes, pruned ${stats.pruned} branches.`;
+  } else {
+    document.getElementById('status').textContent = 'Search complete. No valid fold found.';
+  }
+  isRunning = false;
+}
+
+document.getElementById('btn-start').addEventListener('click',()=>{
+  if(isRunning) return;
+  const seq = document.getElementById('seq-input').value.toUpperCase().replace(/[^HP]/g,'');
+  if(seq.length<3){ alert('Enter at least 3 H/P characters'); return; }
+  isRunning=true;
+  runBranchAndBound(seq);
+});
+
+document.getElementById('btn-reset').addEventListener('click',()=>{
+  isRunning=false;
+  stats={nodes:0,pruned:0,current:0,best:0};
+  updateStats();
+  gCtx.clearRect(0,0,gridCanvas.width,gridCanvas.height);
+  tCtx.clearRect(0,0,treeCanvas.width,treeCanvas.height);
+  document.getElementById('status').textContent='Ready to simulate — enter a sequence and click START';
+});
+
+// ─────────────────────────────────────────────────────────────
+// ══════════ ALGORITHM COMPARISON — REAL IMPLEMENTATIONS ══════
+// ─────────────────────────────────────────────────────────────
+
+function drawSmallGrid(canvasId, path, seq, contacts, color) {
+  const cvs = document.getElementById(canvasId);
+  const ctx = cvs.getContext('2d');
+  drawGrid(cvs, ctx, path, seq, contacts, {
+    line: color, H: '#f43f5e', P: '#60a5fa', bond: '#fbbf24'
+  });
+}
+
+// ── 1. GREEDY: At each position, try all 4 dirs, pick one that
+//              maximizes immediate HH contacts; break ties by first valid.
+function greedySolve(seq) {
+  const start = {x: Math.floor(seq.length), y: Math.floor(seq.length)};
+  let path    = [start];
+  let visited = new Set([`${start.x},${start.y}`]);
+  let nodes   = 1;
+
+  for(let i = 1; i < seq.length; i++) {
+    const cur = path[path.length-1];
+    let best = null, bestScore = -Infinity;
+
+    for(const d of DIRS) {
+      const nx = cur.x + d.x, ny = cur.y + d.y;
+      if(visited.has(`${nx},${ny}`)) continue;
+      // Measure immediate new HH contacts this placement adds
+      const tempPath = [...path, {x:nx,y:ny}];
+      const score = getHHContacts(tempPath, seq.slice(0, tempPath.length)).length;
+      if(score > bestScore) { bestScore=score; best={x:nx,y:ny}; }
+    }
+    if(!best) break; // dead end
+    path.push(best);
+    visited.add(`${best.x},${best.y}`);
+    nodes++;
+  }
+
+  return { path, score: getHHContacts(path, seq).length, nodes, pruned: 0 };
+}
+
+// ── 2. BACKTRACKING: Exhaustive DFS, no pruning, finds optimal
+// Matches C++ backtrack exactly:
+//   - score calculated ONLY at leaf using calculateScore (contacts/2)
+//   - no pruning whatsoever
+function backtrackerSolve(seq) {
+  const N = seq.length * 2;
+  const start = {x: Math.floor(N/2), y: Math.floor(N/2)};
+  let path    = [start];
+  let visited = new Set([`${start.x},${start.y}`]);
+  let best    = { score: -1, path: [] };
+  let nodes   = 0;
+
+  // Mirrors C++ calculateScore: count all HH non-chain-adjacent pairs, divide by 2
+  function calculateScore() {
+    let score = 0;
+    const pos = new Map();
+    for(let i = 0; i < path.length; i++) pos.set(`${path[i].x},${path[i].y}`, i);
+    for(let i = 0; i < path.length; i++) {
+      if(seq[i] !== 'H') continue;
+      for(const d of DIRS) {
+        const nx = path[i].x + d.x, ny = path[i].y + d.y;
+        const key = `${nx},${ny}`;
+        if(!pos.has(key)) continue;
+        const j = pos.get(key);
+        if(seq[j] === 'H' && Math.abs(i - j) > 1) score++;
+      }
+    }
+    return score / 2;
+  }
+
+  function dfs(idx) {
+    nodes++;
+    if(idx === seq.length) {
+      const score = calculateScore();
+      if(score > best.score) { best = { score, path: path.map(p=>({...p})) }; }
+      return;
+    }
+    const cur = path[path.length-1];
+    for(const d of DIRS) {
+      const nx = cur.x+d.x, ny = cur.y+d.y;
+      const key = `${nx},${ny}`;
+      if(visited.has(key)) continue;
+      if(nx<0||ny<0||nx>=N||ny>=N) continue;
+      visited.add(key);
+      path.push({x:nx, y:ny});
+      dfs(idx+1);
+      path.pop();
+      visited.delete(key);
+    }
+  }
+  dfs(1);
+  return { path: best.path.length>0 ? best.path : path, score: best.score, nodes, pruned: 0 };
+}
+
+// ── 3. DP (memoized backtracking):
+//    State = (idx, last_x, last_y, relativePositions_hash)
+//    We memoize by (idx, set-of-relative-positions) to skip re-exploring
+//    already-seen sub-configurations.
+function dpSolve(seq) {
+  const N = seq.length * 2;
+  const start = {x: Math.floor(N/2), y: Math.floor(N/2)};
+  let path    = [start];
+  let visited = new Set([`${start.x},${start.y}`]);
+  let best    = { score: -1, path: [] };
+  let nodes   = 0, cacheHits = 0;
+  const memo  = new Map(); // key → best score achievable from this sub-state
+
+  function stateKey(idx) {
+    // Relative positions from current head
+    const head = path[path.length-1];
+    const rel  = path.map(p => `${p.x-head.x},${p.y-head.y}`).join('|');
+    return `${idx}:${rel}`;
+  }
+
+  function dfs(idx) {
+    nodes++;
+    const contactsNow = getHHContacts(path, seq).length;
+
+    if(idx === seq.length) {
+      if(contactsNow > best.score) { best = { score: contactsNow, path: path.map(p=>({...p})) }; }
+      return contactsNow;
+    }
+
+    const key = stateKey(idx);
+    if(memo.has(key)) { cacheHits++; return memo.get(key); }
+
+    const cur = path[path.length-1];
+    let maxScore = contactsNow;
+
+    for(const d of DIRS) {
+      const nx = cur.x+d.x, ny = cur.y+d.y;
+      const k2 = `${nx},${ny}`;
+      if(visited.has(k2)||nx<0||ny<0||nx>=N||ny>=N) continue;
+      visited.add(k2);
+      path.push({x:nx,y:ny});
+      const s = dfs(idx+1);
+      if(s > maxScore) maxScore = s;
+      path.pop();
+      visited.delete(k2);
+    }
+    memo.set(key, maxScore);
+    return maxScore;
+  }
+  dfs(1);
+  return { path: best.path.length>0 ? best.path : path, score: best.score, nodes, pruned: cacheHits };
+}
+
+// ── 4. BRANCH & BOUND
+// Matches C++ BnB exactly:
+//   - incrementalScore: for each newly placed H, count non-chain-adjacent H neighbours already in path
+//   - upperBound = currentScore + remainingH  → prune if upperBound <= bestScore
+//   - remainingH starts at (totalH - 1) and decrements by 1 each time an H is placed
+function bnbSolve(seq) {
+  const N = seq.length * 2;
+  const start = {x: Math.floor(N/2), y: Math.floor(N/2)};
+  let path    = [start];
+  let visited = new Set([`${start.x},${start.y}`]);
+  let best    = { score: -1, path: [] };
+  let nodes   = 0, pruned = 0;
+
+  // Mirrors C++ incrementalScore: new residue at (nx,ny) is index `index` in seq.
+  // Count existing path positions that are H, non-chain-adjacent, and grid-adjacent.
+  function incrementalScore(nx, ny, index) {
+    if(seq[index] !== 'H') return 0;
+    let score = 0;
+    for(let i = 0; i < path.length; i++) {
+      if(seq[i] === 'H' && Math.abs(i - index) > 1) {
+        if(Math.abs(path[i].x - nx) + Math.abs(path[i].y - ny) === 1) score++;
+      }
+    }
+    return score;
+  }
+
+  const totalH = seq.split('').filter(c=>c==='H').length;
+
+  function dfs(idx, currentScore, remainingH) {
+    // Bound check — mirrors C++: if upperBound <= bestScore, prune
+    const upperBound = currentScore + remainingH;
+    if(upperBound <= best.score) { pruned++; return; }
+
+    if(idx === seq.length) {
+      if(currentScore > best.score) { best = { score: currentScore, path: path.map(p=>({...p})) }; }
+      return;
+    }
+
+    nodes++;
+    const cur = path[path.length-1];
+    for(const d of DIRS) {
+      const nx = cur.x+d.x, ny = cur.y+d.y;
+      const k2 = `${nx},${ny}`;
+      if(visited.has(k2)||nx<0||ny<0||nx>=N||ny>=N) continue;
+      const add = incrementalScore(nx, ny, idx);
+      visited.add(k2);
+      path.push({x:nx,y:ny});
+      const newRemH = remainingH - (seq[idx] === 'H' ? 1 : 0);
+      dfs(idx+1, currentScore + add, newRemH);
+      path.pop();
+      visited.delete(k2);
+    }
+  }
+
+  // Start: first residue already placed, so remainingH = totalH - (seq[0]==='H' ? 1 : 0)
+  dfs(1, 0, totalH - (seq[0] === 'H' ? 1 : 0));
+  return { path: best.path.length>0 ? best.path : path, score: best.score, nodes, pruned };
+}
+
+// ── ANIMATED DRAW for comparison panels
+async function animatePath(canvasId, path, seq, color, delay=60) {
+  for(let i=1; i<=path.length; i++){
+    const partial = path.slice(0,i);
+    const contacts = getHHContacts(partial, seq);
+    drawSmallGrid(canvasId, partial, seq, contacts, color);
+    await new Promise(r=>setTimeout(r, delay));
+  }
+}
+
+// ── RUN COMPARISON
+async function runComparison() {
+  const btn = document.getElementById('btn-compare');
+  const seq = document.getElementById('seq-input').value.toUpperCase().replace(/[^HP]/g,'');
+  if(seq.length < 3) { alert('Enter at least 3 H/P characters in the sequence field above'); return; }
+
+  btn.disabled = true;
+  btn.textContent = '⌛ Running...';
+
+  // Reset canvases
+  ['greedy-cvs','dp-cvs','backtrack-cvs','bnb-cvs'].forEach(id => {
+    const c = document.getElementById(id);
+    c.getContext('2d').clearRect(0,0,c.width,c.height);
+  });
+  ['greedy','dp','backtrack','bnb'].forEach(a=>{
+    document.getElementById(`${a}-score`).textContent = '...';
+    document.getElementById(`${a}-nodes`).textContent = '...';
+    document.getElementById(`${a}-time`).textContent = '...';
+  });
+
+  // GREEDY (instant – O(n))
+  const t0g = performance.now();
+  const greedy = greedySolve(seq);
+  const t1g = performance.now();
+
+  // BACKTRACKING (can be expensive – cap at 15 chars)
+  const t0bt = performance.now();
+  const bt = seq.length <= 12 ? backtrackerSolve(seq) : { path:[], score:-1, nodes:999999, pruned:0 };
+  const t1bt = performance.now();
+
+  // DP
+  const t0dp = performance.now();
+  const dp = seq.length <= 12 ? dpSolve(seq) : { path:[], score:-1, nodes:0, pruned:0 };
+  const t1dp = performance.now();
+
+  // B&B
+  const t0bnb = performance.now();
+  const bnb = seq.length <= 14 ? bnbSolve(seq) : { path:[], score:-1, nodes:0, pruned:0 };
+  const t1bnb = performance.now();
+
+  // Animate all simultaneously
+  await Promise.all([
+    animatePath('greedy-cvs',    greedy.path,  seq, '#10b981', 80),
+    animatePath('dp-cvs',        dp.path.length>0 ? dp.path : greedy.path, seq, '#3b82f6', 60),
+    animatePath('backtrack-cvs', bt.path.length>0 ? bt.path : greedy.path, seq, '#f43f5e', 70),
+    animatePath('bnb-cvs',       bnb.path.length>0 ? bnb.path : greedy.path, seq, '#fbbf24', 65),
+  ]);
+
+  // Update stats
+  const bestScore = Math.max(greedy.score, dp.score, bt.score, bnb.score);
+
+  function setStat(algo, score, nodes, timeMs, pruned) {
+    document.getElementById(`${algo}-score`).textContent = score >= 0 ? score : 'N/A';
+    document.getElementById(`${algo}-nodes`).textContent = nodes.toLocaleString();
+    document.getElementById(`${algo}-time`).textContent  = timeMs.toFixed(1)+'ms';
+  }
+  setStat('greedy',    greedy.score,  greedy.nodes,          t1g  - t0g,  greedy.pruned);
+  setStat('dp',        dp.score,      dp.nodes,              t1dp - t0dp, dp.pruned);
+  setStat('backtrack', bt.score,      bt.nodes,              t1bt - t0bt, bt.pruned);
+  setStat('bnb',       bnb.score,     bnb.nodes,             t1bnb-t0bnb, bnb.pruned);
+
+  // Results table
+  const tbody = document.getElementById('result-tbody');
+  const rows = [
+    { name:'Greedy', color:'var(--green)', score:greedy.score, nodes:greedy.nodes, pruned:greedy.pruned, time:t1g-t0g,     algo:'greedy' },
+    { name:'Dynamic Prog.', color:'var(--blue)', score:dp.score, nodes:dp.nodes, pruned:dp.pruned,     time:t1dp-t0dp,   algo:'dp'      },
+    { name:'Backtracking', color:'var(--red)',  score:bt.score, nodes:bt.nodes, pruned:bt.pruned,     time:t1bt-t0bt,   algo:'bt'      },
+    { name:'Branch & Bound', color:'var(--gold)',score:bnb.score, nodes:bnb.nodes, pruned:bnb.pruned, time:t1bnb-t0bnb, algo:'bnb'     },
+  ];
+
+  tbody.innerHTML = rows.map(r => {
+    const isOpt = r.score === bestScore && r.score >= 0;
+    return `<tr>
+      <td style="font-weight:600; color:${r.color}">${r.name}</td>
+      <td class="${isOpt?'highlight':''}">${r.score >= 0 ? r.score : 'N/A'}</td>
+      <td>${r.nodes.toLocaleString()}</td>
+      <td>${r.pruned.toLocaleString()}</td>
+      <td>${r.time.toFixed(2)}</td>
+      <td>${isOpt ? '<span class="tag" style="background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3)">✓ YES</span>' : '<span class="tag" style="background:rgba(244,63,94,0.1);color:var(--red)">✗ NO</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('result-table-section').style.display = 'block';
+  document.getElementById('result-table-section').scrollIntoView({behavior:'smooth', block:'nearest'});
+
+  btn.disabled = false;
+  btn.textContent = '🔄 RE-RUN COMPARISON';
+}
+
+document.getElementById('btn-compare').addEventListener('click', runComparison);
+</script>
+</body>
+</html>
